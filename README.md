@@ -46,7 +46,6 @@ Being upfront about these, since I'd rather state the scope clearly than have it
 
 - **`Contribution`, `Payout`, `ActivityLog`** -
  not built. These are the entities that would implement the actual "rotational savings" logic - submitting and approving contributions each cycle, and the payout rotation itself. `CircleMember` records who belongs to a circle, but nothing yet tracks contributions or payouts.
-- **Password hashing** — passwords are currently stored in plaintext. Login works by direct string comparison. BCrypt hashing was planned but not yet wired in.
 - **Real endpoint protection** — Spring Security is currently configured to permit all requests (`SecurityConfig.java`), purely to unblock local development and testing. "Login" in this app is a real, working check against stored credentials, but it doesn't yet protect API endpoints themselves, anyone could call `/ajo/circle/createcircle` directly without having logged in first. 
 
 - **Login doesn't persist across a page reload** - the logged-in user is only held in React state, in memory. Refreshing the browser returns you to the landing page. Persisting this (e.g. via `localStorage`) is a planned next step.
@@ -57,7 +56,7 @@ Being upfront about these, since I'd rather state the scope clearly than have it
 ## What I'd do with more time
 
 1. Build `Contribution` and `Payout`, including the actual rotation logic (`((cycleNumber - 1) % totalMembers) + 1`), and the `ActivityLog` feed
-2. Add BCrypt password hashing, and lock down API endpoints properly (public register/login, authenticated everything else)
+2. Lock down API endpoints properly (public register/login, authenticated everything else)
 3. Persist login across page reloads
 4. De-duplicate the combined "organised + joined" circle list
 5. Design and polish the landing page
@@ -99,11 +98,11 @@ project/
 
 ## Running the project
 
-### Option A — Docker Compose (recommended)
+### Option A: Docker Compose (recommended)
 
 This runs all three services together, with a fresh, seeded database.
 
-1. Create a `.env` file at the project root:
+1. Create a `.env` file at the project root (next to `docker-compose.yml`). Choose your own passwords, and make the two different from each other:
    ```
    MYSQL_DATABASE=ajo
    MYSQL_USER=ajo
@@ -114,8 +113,9 @@ This runs all three services together, with a fresh, seeded database.
    ```bash
    docker compose up --build
    ```
+   The first start with an empty database can take a couple of minutes while MySQL sets itself up. Run `docker compose ps` in a second terminal and wait until `db` shows `healthy`.
 3. Open:
-   - Frontend: [http://localhost:8081](http://localhost:8081)
+   - Frontend: [http://localhost:8081](http://localhost:8081), then log in with the [demo account](#demo-login) below.
    - Backend API: [http://localhost:8080/ajo/circle](http://localhost:8080/ajo/circle)
    - Swagger docs: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
@@ -124,25 +124,47 @@ To reset the database back to its seeded starting state:
 docker compose down -v
 docker compose up --build
 ```
+If you change a password in `.env` after the first run, you also need to run these two commands. MySQL only reads the passwords when the database is first created.
 
-### Option B — running locally, without Docker
+### Option B: running locally, without Docker
+
+**Before you start**, you need:
+- Java 21 and Node.js installed
+- MySQL running on port 3306
+- An empty database called `ajo`, created once with `CREATE DATABASE ajo;`
 
 **Backend:**
-```bash
-cd backend
-./mvnw spring-boot:run
-```
-Requires a local MySQL instance running on port 3306, with credentials matching `src/main/resources/application.properties`.
+1. Create a file called `.env` **inside the `backend` folder**, containing one line with your own MySQL password (no quotes, no spaces):
+   ```
+   SPRING_DATASOURCE_PASSWORD=your_mysql_password
+   ```
+   This is a different file from the root `.env` used in Option A. The root one is for Docker only.
+2. Start the backend from the `backend` folder:
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run
+   ```
+   On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.
 
-**Frontend:**
+By default the backend connects as `root` to `localhost:3306/ajo`. To change this, set `SPRING_DATASOURCE_USERNAME` or `SPRING_DATASOURCE_URL`. Instead of the `.env` file, you can set the password in your terminal before starting: `export SPRING_DATASOURCE_PASSWORD='your_mysql_password'`.
+
+**Frontend** (open a second terminal, because the backend keeps the first one busy):
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Runs on [http://localhost:5173](http://localhost:5173) by default.
+It runs on [http://localhost:5173](http://localhost:5173) by default. Then log in with the [demo account](#demo-login) below.
 
----
+## Demo Login
+
+The app seeds three demo users from `data.sql` every time the backend starts, in both Docker and local mode. They are made-up demo accounts. Their passwords are stored as BCrypt hashes in the database, so log in by typing the **plain** passwords from this table, not the hashes.
+
+| Email | Password |
+|---|---|
+| samanthaadebayo@yahoo.com | `jade4477` |
+| davitkt@yahoo.com | `password123` |
+| adaeze@yahoo.com | `password123` |
 
 ## API overview
 
